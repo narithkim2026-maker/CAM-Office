@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "OfficeDocument": {
+      "title": "OfficeDocument",
+      "description": "Metadata for a cloud-synced CAM-Office document across Writer, Spreadsheet, Presentation, and PDF modules.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Document display title (1-160 chars)." },
+        "docType": { "type": "string", "enum": ["WRITER", "SPREADSHEET", "PRESENTATION", "PDF"] },
+        "folder": { "type": "string", "description": "Folder name (1-80 chars)." },
+        "starred": { "type": "boolean", "description": "Whether document is starred." },
+        "trashed": { "type": "boolean", "description": "Whether document is in Trash." },
+        "tags": { "type": "array", "description": "Up to 10 short category tags." },
+        "previewText": { "type": "string", "description": "Short preview snippet (<=300 chars)." },
+        "wordCount": { "type": "integer", "description": "Word or cell count summary." },
+        "pageCount": { "type": "integer", "description": "Page or slide count summary." },
+        "zoomPercent": { "type": "integer", "description": "Last zoom percentage (50-250)." },
+        "themeId": { "type": "string", "description": "Visual theme identifier." },
+        "sheetNames": { "type": "array", "description": "Up to 8 spreadsheet tab names." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "title", "docType", "folder", "starred", "trashed", "wordCount", "pageCount", "zoomPercent", "themeId", "createdAt", "updatedAt"]
+    },
+    "WriterBlock": {
+      "title": "WriterBlock",
+      "description": "Rich text block inside a Writer document.",
+      "type": "object",
+      "properties": {
+        "order": { "type": "integer" },
+        "blockType": { "type": "string", "enum": ["TITLE", "H1", "H2", "H3", "PARAGRAPH", "BULLET", "NUMBERED", "CHECKLIST", "QUOTE", "CALLOUT", "TABLE", "DIVIDER"] },
+        "text": { "type": "string" },
+        "bold": { "type": "boolean" },
+        "italic": { "type": "boolean" },
+        "underline": { "type": "boolean" },
+        "strikethrough": { "type": "boolean" },
+        "fontSize": { "type": "integer" },
+        "fontFamily": { "type": "string", "enum": ["SANS", "SERIF", "MONO"] },
+        "align": { "type": "string", "enum": ["LEFT", "CENTER", "RIGHT", "JUSTIFY"] },
+        "textColorHex": { "type": "string" },
+        "highlightHex": { "type": "string" },
+        "checked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["order", "blockType", "text", "bold", "italic", "underline", "strikethrough", "fontSize", "fontFamily", "align", "textColorHex", "highlightHex", "checked", "createdAt", "updatedAt"]
+    },
+    "SheetCell": {
+      "title": "SheetCell",
+      "description": "Cell entry inside a Spreadsheet document.",
+      "type": "object",
+      "properties": {
+        "sheetName": { "type": "string" },
+        "row": { "type": "integer" },
+        "col": { "type": "integer" },
+        "rawValue": { "type": "string" },
+        "bold": { "type": "boolean" },
+        "italic": { "type": "boolean" },
+        "align": { "type": "string", "enum": ["LEFT", "CENTER", "RIGHT"] },
+        "bgColorHex": { "type": "string" },
+        "textColorHex": { "type": "string" },
+        "numberFormat": { "type": "string", "enum": ["GENERAL", "CURRENCY", "PERCENT", "INTEGER", "DECIMAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sheetName", "row", "col", "rawValue", "bold", "italic", "align", "bgColorHex", "textColorHex", "numberFormat", "createdAt", "updatedAt"]
+    },
+    "PresentationSlide": {
+      "title": "PresentationSlide",
+      "description": "Slide inside a Presentation deck.",
+      "type": "object",
+      "properties": {
+        "order": { "type": "integer" },
+        "layout": { "type": "string", "enum": ["TITLE_COVER", "BULLET_CONTENT", "TWO_COLUMN", "KEY_METRICS", "CLOSING"] },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "bullets": { "type": "array" },
+        "speakerNotes": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "bgStyle": { "type": "string", "enum": ["LIGHT", "DARK", "ACCENT", "ARTWORK"] },
+        "transition": { "type": "string", "enum": ["NONE", "FADE", "SLIDE", "ZOOM"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["order", "layout", "title", "subtitle", "bullets", "speakerNotes", "accentHex", "bgStyle", "transition", "createdAt", "updatedAt"]
+    },
+    "PdfAnnotation": {
+      "title": "PdfAnnotation",
+      "description": "Annotation or signature overlay on a PDF page.",
+      "type": "object",
+      "properties": {
+        "pageNumber": { "type": "integer" },
+        "annType": { "type": "string", "enum": ["HIGHLIGHT", "NOTE", "STAMP", "SIGNATURE", "TEXT"] },
+        "text": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "widthFrac": { "type": "number" },
+        "strokePoints": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pageNumber", "annType", "text", "colorHex", "posX", "posY", "widthFrac", "createdAt", "updatedAt"]
+    },
+    "DocComment": {
+      "title": "DocComment",
+      "description": "Review comment attached to any CAM-Office document.",
+      "type": "object",
+      "properties": {
+        "authorName": { "type": "string" },
+        "text": { "type": "string" },
+        "anchorLabel": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorName", "text", "anchorLabel", "resolved", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user workspace preferences for CAM-Office.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "darkMode": { "type": "boolean" },
+        "autoSave": { "type": "boolean" },
+        "showRuler": { "type": "boolean" },
+        "showStatusBar": { "type": "boolean" },
+        "ribbonCompact": { "type": "boolean" },
+        "defaultZoom": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "darkMode", "autoSave", "showRuler", "showStatusBar", "ribbonCompact", "defaultZoom", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/OfficeDocument" },
+      "description": "User-isolated office documents."
+    },
+    "/users/{userId}/documents/{docId}/blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/WriterBlock" },
+      "description": "Rich text blocks for Writer documents."
+    },
+    "/users/{userId}/documents/{docId}/cells/{cellId}": {
+      "schema": { "$ref": "#/entities/SheetCell" },
+      "description": "Cells for Spreadsheet documents."
+    },
+    "/users/{userId}/documents/{docId}/slides/{slideId}": {
+      "schema": { "$ref": "#/entities/PresentationSlide" },
+      "description": "Slides for Presentation decks."
+    },
+    "/users/{userId}/documents/{docId}/annotations/{annotationId}": {
+      "schema": { "$ref": "#/entities/PdfAnnotation" },
+      "description": "Annotations and signatures for PDF documents."
+    },
+    "/users/{userId}/documents/{docId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/DocComment" },
+      "description": "Review comments attached to a document."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Per-user workspace preferences."
+    }
+  }
+}

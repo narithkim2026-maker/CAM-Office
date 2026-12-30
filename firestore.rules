@@ -1,0 +1,274 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHex(val) {
+      return val is string && val.size() <= 12 && (val == '' || val.matches('^#[0-9A-Fa-f]{6,8}$'));
+    }
+
+    function isValidPastOrNowTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidOfficeDocument(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.docType in ['WRITER', 'SPREADSHEET', 'PRESENTATION', 'PDF'] &&
+        data.folder is string && data.folder.size() >= 1 && data.folder.size() <= 80 &&
+        data.starred is bool &&
+        data.trashed is bool &&
+        (!('tags' in data) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string))) &&
+        (!('previewText' in data) || (data.previewText is string && data.previewText.size() <= 300)) &&
+        data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 10000000 &&
+        data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 10000 &&
+        data.zoomPercent is int && data.zoomPercent >= 50 && data.zoomPercent <= 250 &&
+        data.themeId is string && data.themeId.size() >= 1 && data.themeId.size() <= 40 &&
+        (!('sheetNames' in data) || (data.sheetNames is list && data.sheetNames.size() <= 8 && (data.sheetNames.size() == 0 || data.sheetNames[0] is string)));
+    }
+
+    function isValidWriterBlock(data) {
+      return data.order is int && data.order >= 0 && data.order <= 50000 &&
+        data.blockType in ['TITLE', 'H1', 'H2', 'H3', 'PARAGRAPH', 'BULLET', 'NUMBERED', 'CHECKLIST', 'QUOTE', 'CALLOUT', 'TABLE', 'DIVIDER'] &&
+        data.text is string && data.text.size() <= 10000 &&
+        data.bold is bool &&
+        data.italic is bool &&
+        data.underline is bool &&
+        data.strikethrough is bool &&
+        data.fontSize is int && data.fontSize >= 8 && data.fontSize <= 64 &&
+        data.fontFamily in ['SANS', 'SERIF', 'MONO'] &&
+        data.align in ['LEFT', 'CENTER', 'RIGHT', 'JUSTIFY'] &&
+        isValidHex(data.textColorHex) &&
+        isValidHex(data.highlightHex) &&
+        data.checked is bool;
+    }
+
+    function isValidSheetCell(data) {
+      return data.sheetName is string && data.sheetName.size() >= 1 && data.sheetName.size() <= 40 &&
+        data.row is int && data.row >= 0 && data.row <= 200 &&
+        data.col is int && data.col >= 0 && data.col <= 26 &&
+        data.rawValue is string && data.rawValue.size() <= 500 &&
+        data.bold is bool &&
+        data.italic is bool &&
+        data.align in ['LEFT', 'CENTER', 'RIGHT'] &&
+        isValidHex(data.bgColorHex) &&
+        isValidHex(data.textColorHex) &&
+        data.numberFormat in ['GENERAL', 'CURRENCY', 'PERCENT', 'INTEGER', 'DECIMAL'];
+    }
+
+    function isValidPresentationSlide(data) {
+      return data.order is int && data.order >= 0 && data.order <= 50000 &&
+        data.layout in ['TITLE_COVER', 'BULLET_CONTENT', 'TWO_COLUMN', 'KEY_METRICS', 'CLOSING'] &&
+        data.title is string && data.title.size() <= 200 &&
+        data.subtitle is string && data.subtitle.size() <= 400 &&
+        data.bullets is list && data.bullets.size() <= 12 && (data.bullets.size() == 0 || data.bullets[0] is string) &&
+        data.speakerNotes is string && data.speakerNotes.size() <= 4000 &&
+        isValidHex(data.accentHex) &&
+        data.bgStyle in ['LIGHT', 'DARK', 'ACCENT', 'ARTWORK'] &&
+        data.transition in ['NONE', 'FADE', 'SLIDE', 'ZOOM'];
+    }
+
+    function isValidPdfAnnotation(data) {
+      return data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 500 &&
+        data.annType in ['HIGHLIGHT', 'NOTE', 'STAMP', 'SIGNATURE', 'TEXT'] &&
+        data.text is string && data.text.size() <= 1000 &&
+        isValidHex(data.colorHex) &&
+        data.posX is number && data.posX >= 0 && data.posX <= 1 &&
+        data.posY is number && data.posY >= 0 && data.posY <= 1 &&
+        data.widthFrac is number && data.widthFrac >= 0.05 && data.widthFrac <= 1 &&
+        (!('strokePoints' in data) || (data.strokePoints is string && data.strokePoints.size() <= 12000));
+    }
+
+    function isValidDocComment(data) {
+      return data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        data.anchorLabel is string && data.anchorLabel.size() <= 80 &&
+        data.resolved is bool;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.userId == userId &&
+        data.darkMode is bool &&
+        data.autoSave is bool &&
+        data.showRuler is bool &&
+        data.showStatusBar is bool &&
+        data.ribbonCompact is bool &&
+        data.defaultZoom is int && data.defaultZoom >= 50 && data.defaultZoom <= 250;
+    }
+
+    // --- User-Scoped Document Tree ---
+    match /users/{userId}/documents/{docId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(docId);
+
+      allow create: if isOwner(userId) && isValidId(docId) &&
+        incoming().keys().hasAll(['userId', 'title', 'docType', 'folder', 'starred', 'trashed', 'wordCount', 'pageCount', 'zoomPercent', 'themeId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'docType', 'folder', 'starred', 'trashed', 'tags', 'previewText', 'wordCount', 'pageCount', 'zoomPercent', 'themeId', 'sheetNames', 'createdAt', 'updatedAt']) &&
+        isValidPastOrNowTimestamp(incoming().createdAt) &&
+        isValidPastOrNowTimestamp(incoming().updatedAt) &&
+        isValidOfficeDocument(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(docId) &&
+        isValidOfficeDocument(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().docType == existing().docType &&
+        incoming().createdAt == existing().createdAt &&
+        isValidPastOrNowTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folder', 'starred', 'trashed', 'tags', 'previewText', 'wordCount', 'pageCount', 'zoomPercent', 'themeId', 'sheetNames', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(docId);
+
+      // Writer Blocks
+      match /blocks/{blockId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId) && isValidId(blockId);
+
+        allow create: if isOwner(userId) && isValidId(docId) && isValidId(blockId) &&
+          incoming().keys().hasAll(['order', 'blockType', 'text', 'bold', 'italic', 'underline', 'strikethrough', 'fontSize', 'fontFamily', 'align', 'textColorHex', 'highlightHex', 'checked', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['order', 'blockType', 'text', 'bold', 'italic', 'underline', 'strikethrough', 'fontSize', 'fontFamily', 'align', 'textColorHex', 'highlightHex', 'checked', 'createdAt', 'updatedAt']) &&
+          isValidPastOrNowTimestamp(incoming().createdAt) &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          isValidWriterBlock(incoming());
+
+        allow update: if isOwner(userId) && isValidId(docId) && isValidId(blockId) &&
+          isValidWriterBlock(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['order', 'blockType', 'text', 'bold', 'italic', 'underline', 'strikethrough', 'fontSize', 'fontFamily', 'align', 'textColorHex', 'highlightHex', 'checked', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId) && isValidId(blockId);
+      }
+
+      // Spreadsheet Cells
+      match /cells/{cellId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId) && isValidId(cellId);
+
+        allow create: if isOwner(userId) && isValidId(docId) && isValidId(cellId) &&
+          incoming().keys().hasAll(['sheetName', 'row', 'col', 'rawValue', 'bold', 'italic', 'align', 'bgColorHex', 'textColorHex', 'numberFormat', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['sheetName', 'row', 'col', 'rawValue', 'bold', 'italic', 'align', 'bgColorHex', 'textColorHex', 'numberFormat', 'createdAt', 'updatedAt']) &&
+          isValidPastOrNowTimestamp(incoming().createdAt) &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          isValidSheetCell(incoming());
+
+        allow update: if isOwner(userId) && isValidId(docId) && isValidId(cellId) &&
+          isValidSheetCell(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['sheetName', 'row', 'col', 'rawValue', 'bold', 'italic', 'align', 'bgColorHex', 'textColorHex', 'numberFormat', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId) && isValidId(cellId);
+      }
+
+      // Presentation Slides
+      match /slides/{slideId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId) && isValidId(slideId);
+
+        allow create: if isOwner(userId) && isValidId(docId) && isValidId(slideId) &&
+          incoming().keys().hasAll(['order', 'layout', 'title', 'subtitle', 'bullets', 'speakerNotes', 'accentHex', 'bgStyle', 'transition', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['order', 'layout', 'title', 'subtitle', 'bullets', 'speakerNotes', 'accentHex', 'bgStyle', 'transition', 'createdAt', 'updatedAt']) &&
+          isValidPastOrNowTimestamp(incoming().createdAt) &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          isValidPresentationSlide(incoming());
+
+        allow update: if isOwner(userId) && isValidId(docId) && isValidId(slideId) &&
+          isValidPresentationSlide(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['order', 'layout', 'title', 'subtitle', 'bullets', 'speakerNotes', 'accentHex', 'bgStyle', 'transition', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId) && isValidId(slideId);
+      }
+
+      // PDF Annotations
+      match /annotations/{annotationId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId) && isValidId(annotationId);
+
+        allow create: if isOwner(userId) && isValidId(docId) && isValidId(annotationId) &&
+          incoming().keys().hasAll(['pageNumber', 'annType', 'text', 'colorHex', 'posX', 'posY', 'widthFrac', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['pageNumber', 'annType', 'text', 'colorHex', 'posX', 'posY', 'widthFrac', 'strokePoints', 'createdAt', 'updatedAt']) &&
+          isValidPastOrNowTimestamp(incoming().createdAt) &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          isValidPdfAnnotation(incoming());
+
+        allow update: if isOwner(userId) && isValidId(docId) && isValidId(annotationId) &&
+          isValidPdfAnnotation(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['pageNumber', 'annType', 'text', 'colorHex', 'posX', 'posY', 'widthFrac', 'strokePoints', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId) && isValidId(annotationId);
+      }
+
+      // Review Comments
+      match /comments/{commentId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId) && isValidId(commentId);
+
+        allow create: if isOwner(userId) && isValidId(docId) && isValidId(commentId) &&
+          incoming().keys().hasAll(['authorName', 'text', 'anchorLabel', 'resolved', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['authorName', 'text', 'anchorLabel', 'resolved', 'createdAt', 'updatedAt']) &&
+          isValidPastOrNowTimestamp(incoming().createdAt) &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          isValidDocComment(incoming());
+
+        allow update: if isOwner(userId) && isValidId(docId) && isValidId(commentId) &&
+          isValidDocComment(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidPastOrNowTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['text', 'resolved', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId) && isValidId(commentId);
+      }
+    }
+
+    // Per-user Workspace Preferences
+    match /users/{userId}/settings/{settingsId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(settingsId);
+
+      allow create: if isOwner(userId) && isValidId(settingsId) &&
+        incoming().keys().hasAll(['userId', 'darkMode', 'autoSave', 'showRuler', 'showStatusBar', 'ribbonCompact', 'defaultZoom', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'darkMode', 'autoSave', 'showRuler', 'showStatusBar', 'ribbonCompact', 'defaultZoom', 'createdAt', 'updatedAt']) &&
+        isValidPastOrNowTimestamp(incoming().createdAt) &&
+        isValidPastOrNowTimestamp(incoming().updatedAt) &&
+        isValidUserPreferences(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(settingsId) &&
+        isValidUserPreferences(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidPastOrNowTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['darkMode', 'autoSave', 'showRuler', 'showStatusBar', 'ribbonCompact', 'defaultZoom', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(settingsId);
+    }
+  }
+}

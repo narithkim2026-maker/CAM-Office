@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">CAM-Office</string>
+    <string name="tagline">Desktop-class productivity built for tablets</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_recent">Recent</string>
+    <string name="nav_cloud">Cloud</string>
+    <string name="nav_templates">Templates</string>
+    <string name="nav_starred">Starred</string>
+    <string name="nav_trash">Trash</string>
+    <string name="module_writer">Writer</string>
+    <string name="module_spreadsheet">Spreadsheets</string>
+    <string name="module_presentation">Presentation</string>
+    <string name="module_pdf">PDF Studio</string>
+    <string name="search_documents">Search documents, spreadsheets, slides, or PDFs</string>
+    <string name="new_document">New</string>
+    <string name="synced_cloud">Synced</string>
+    <string name="saving_cloud">Saving…</string>
+    <string name="export_share">Export &amp; Share</string>
+    <string name="load_sample_workspace">Create Starter Workspace</string>
+</resources>
